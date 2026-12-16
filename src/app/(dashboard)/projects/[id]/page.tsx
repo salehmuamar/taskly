@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useId } from 'react';
+import { useLiveRefresh } from '@/shared/hooks/use-socket';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, ArrowLeft, Clock, User, GripVertical, Trash2, Save, LayoutList, LayoutGrid, CalendarClock, Users, X, Shield, Target, GanttChart, Download, FileText } from 'lucide-react';
@@ -144,6 +145,7 @@ export default function ProjectPage() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetchProject is stable, only runs once
   useEffect(() => { fetchProject(); }, [fetchProject]);
+  useLiveRefresh(fetchProject);
   useEffect(() => { if (project) document.title = `${project.name} | Taskly`; }, [project]);
 
   const fetchTeam = useCallback(async () => {

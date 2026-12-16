@@ -2,15 +2,17 @@ import { createServer } from 'http';
 import { parse } from 'url';
 import next from 'next';
 import { Server } from 'socket.io';
+import { getToken } from 'next-auth/jwt';
+import { getUserProjectIds } from './src/shared/lib/access';
 
 const dev = process.env.NODE_ENV !== 'production';
-const hostname = 'localhost';
+const hostname = process.env.HOSTNAME || 'localhost';
 const port = parseInt(process.env.PORT || '3000', 10);
 
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
-app.prepare().then(() => {
+app.prepare().then(async () => {
   const server = createServer((req, res) => {
     const parsedUrl = parse(req.url!, true);
     handle(req, res, parsedUrl);
@@ -20,52 +22,53 @@ app.prepare().then(() => {
     cors: {
       origin: dev ? ['http://localhost:3000'] : false,
       methods: ['GET', 'POST'],
+      credentials: true,
     },
     transports: ['websocket', 'polling'],
   });
 
-  const userSockets = new Map<string, Set<string>>();
+  // Authorize from the NextAuth session cookie. Never trust an ID sent by the client.
+  io.use(async (socket, next) => {
+    try {
+      const token = await getToken({
+        req: { headers: socket.handshake.headers as Record<string, string> },
+        secret: process.env.NEXTAUTH_SECRET,
+        secureCookie: process.env.NODE_ENV === 'production',
+      });
+      const userId = (token?.id ?? token?.sub) as string | undefined;
+      if (!userId) return next(new Error('Unauthorized'));
+      socket.data.userId = userId;
+      next();
+    } catch {
+      next(new Error('Unauthorized'));
+    }
+  });
 
   io.on('connection', (socket) => {
-    const userId = socket.handshake.auth?.userId as string | undefined;
+    const userId = socket.data.userId as string;
 
-    if (userId) {
-      socket.join(`user:${userId}`);
-      if (!userSockets.has(userId)) {
-        userSockets.set(userId, new Set());
-      }
-      userSockets.get(userId)!.add(socket.id);
-    }
+    // A socket may only ever join its own user room. No client-controlled join:user.
+    socket.join(`user:${userId}`);
 
-    const projectId = socket.handshake.auth?.projectId as string | undefined;
-    if (projectId) {
-      socket.join(`project:${projectId}`);
-    }
+    // Cache the membership set for this connection; re-check on every join.
+    let allowedProjects: Set<string> | null = null;
 
-    socket.on('join:project', (pId: string) => {
-      socket.join(`project:${pId}`);
-    });
-
-    socket.on('leave:project', (pId: string) => {
-      socket.leave(`project:${pId}`);
-    });
-
-    socket.on('join:user', (uId: string) => {
-      socket.join(`user:${uId}`);
-      if (!userSockets.has(uId)) {
-        userSockets.set(uId, new Set());
-      }
-      userSockets.get(uId)!.add(socket.id);
-    });
-
-    socket.on('disconnect', () => {
-      if (userId) {
-        const sockets = userSockets.get(userId);
-        if (sockets) {
-          sockets.delete(socket.id);
-          if (sockets.size === 0) userSockets.delete(userId);
+    socket.on('join:project', async (projectId: string, ack?: (ok: boolean) => void) => {
+      if (typeof projectId !== 'string') return ack?.(false);
+      try {
+        if (!allowedProjects) {
+          allowedProjects = new Set(await getUserProjectIds(userId));
         }
+        if (!allowedProjects.has(projectId)) return ack?.(false);
+        await socket.join(`project:${projectId}`);
+        ack?.(true);
+      } catch {
+        ack?.(false);
       }
+    });
+
+    socket.on('leave:project', (projectId: string) => {
+      if (typeof projectId === 'string') socket.leave(`project:${projectId}`);
     });
   });
 

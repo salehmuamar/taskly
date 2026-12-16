@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLiveRefresh } from '@/shared/hooks/use-socket';
 import Link from 'next/link';
 import { Plus, FolderKanban, CheckSquare, Clock, AlertTriangle, BarChart3, Inbox } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
@@ -87,18 +88,18 @@ export default function DashboardPage() {
 
   useEffect(() => { document.title = t('dashboard.title') + ' | Taskly'; }, [t]);
 
-  useEffect(() => {
-    async function fetchStats() {
-      try {
-        const response = await apiClient.get<{ data: DashboardStats }>('/api/dashboard');
-        setStats(response.data);
-      } catch {
-        setStats({ totalProjects: 0, totalTasks: 0, completedTasks: 0, overdueTasks: 0, tasksByStatus: {}, tasksByPriority: {}, completedByDay: [], recentTasks: [] });
-        toast(t('dashboard.failedToLoad'));
-      } finally { setIsLoading(false); }
-    }
-    fetchStats();
+  const fetchStats = useCallback(async () => {
+    try {
+      const response = await apiClient.get<{ data: DashboardStats }>('/api/dashboard');
+      setStats(response.data);
+    } catch {
+      setStats({ totalProjects: 0, totalTasks: 0, completedTasks: 0, overdueTasks: 0, tasksByStatus: {}, tasksByPriority: {}, completedByDay: [], recentTasks: [] });
+      toast(t('dashboard.failedToLoad'));
+    } finally { setIsLoading(false); }
   }, [toast, t]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetchStats is stable, only runs once
+  useEffect(() => { fetchStats(); }, [fetchStats]);
+  useLiveRefresh(fetchStats);
 
   const statusPieData = useMemo(() => {
     if (!stats?.tasksByStatus) return [];

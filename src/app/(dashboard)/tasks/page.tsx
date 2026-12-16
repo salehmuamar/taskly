@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n';
 import { useToast } from '@/shared/ui/toast';
 import { TasksSkeleton } from '@/shared/ui/skeleton';
 import type { Task } from '@/shared/types';
+import { useLiveRefresh } from '@/shared/hooks/use-socket';
 
 export default function MyTasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -27,6 +28,7 @@ export default function MyTasksPage() {
   }, [toast]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetchTasks is stable, only runs once
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
+  useLiveRefresh(fetchTasks);
 
   const stats = useMemo(() => ({
     total: tasks.length,

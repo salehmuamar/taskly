@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLiveRefresh } from '@/shared/hooks/use-socket';
 import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -27,14 +28,14 @@ export default function CalendarPage() {
     [locale, currentDate]);
 
   useEffect(() => { document.title = t('calendar.title') + ' | Taskly'; }, []);
-  useEffect(() => {
-    async function fetchTasks() {
-      try { const response = await apiClient.get<{ data: Task[] }>('/api/tasks/my'); setTasks(response.data); }
-      catch { setTasks([]); toast(t('tasks.failedToLoad')); }
-      finally { setIsLoading(false); }
-    }
-    fetchTasks();
-  }, [toast]);
+  const fetchTasks = useCallback(async () => {
+    try { const response = await apiClient.get<{ data: Task[] }>('/api/tasks/my'); setTasks(response.data); }
+    catch { setTasks([]); toast(t('tasks.failedToLoad')); }
+    finally { setIsLoading(false); }
+  }, [toast, t]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetchTasks is stable, only runs once
+  useEffect(() => { fetchTasks(); }, [fetchTasks]);
+  useLiveRefresh(fetchTasks);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();

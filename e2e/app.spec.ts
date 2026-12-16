@@ -1,135 +1,102 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 
-test.describe('Authentication Flow', () => {
+const DEMO_EMAIL = 'demo@example.com';
+const DEMO_PASSWORD = 'Demo123!';
+
+async function login(page: Page) {
+  await page.goto('/login');
+  await page.locator('input[type="email"]').fill(DEMO_EMAIL);
+  await page.locator('input[type="password"]').fill(DEMO_PASSWORD);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+}
+
+test.describe('Authentication', () => {
   test('redirects unauthenticated users to login', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('login page loads correctly', async ({ page }) => {
+  test('login page has a usable form', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.locator('h1, h2, [class*="heading"]')).toBeVisible();
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page.locator('button[type="submit"]')).toBeVisible();
   });
 
-  test('shows validation errors on empty login', async ({ page }) => {
+  test('empty login does not sign in', async ({ page }) => {
     await page.goto('/login');
-    const submitBtn = page.locator('button[type="submit"]');
-    await submitBtn.click();
-    await page.waitForTimeout(500);
-  });
-
-  test('register page loads correctly', async ({ page }) => {
-    await page.goto('/register');
-    await expect(page.locator('input[type="email"]')).toBeVisible();
-    await expect(page.locator('input[type="password"]')).toBeVisible();
-  });
-
-  test('can register a new user', async ({ page }) => {
-    await page.goto('/register');
-    const uniqueEmail = `test${Date.now()}@example.com`;
-
-    await page.locator('input[placeholder*="name" i], input[name="name"]').first().fill('Test User');
-    await page.locator('input[type="email"]').fill(uniqueEmail);
-    await page.locator('input[type="password"]').fill('Password1');
     await page.locator('button[type="submit"]').click();
-
-    await page.waitForTimeout(3000);
-    const url = page.url();
-    expect(url.includes('/login') || url.includes('/dashboard')).toBeTruthy();
+    await expect(page).toHaveURL(/\/login/);
   });
 
-  test('can login with valid credentials', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-
-    await page.waitForTimeout(3000);
-    const url = page.url();
-    expect(url.includes('/dashboard') || url.includes('/login')).toBeTruthy();
+  test('seeded demo account reaches the dashboard', async ({ page }) => {
+    await login(page);
+    await expect(page.locator('nav, [role="navigation"]').first()).toBeVisible();
   });
 });
 
-test.describe('Dashboard', () => {
-  test('shows dashboard after login', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-    await page.waitForTimeout(3000);
+test.describe('Task flows (API-level E2E)', () => {
+  test('creates a task, moves it, then removes it', async ({ page, request }) => {
+    await login(page);
+    const ctx: APIRequestContext = request;
 
-    if (page.url().includes('/dashboard')) {
-      await expect(page.locator('body')).toBeVisible();
-    }
+    const projects = await ctx.get('/api/projects');
+    expect(projects.ok()).toBeTruthy();
+    const { data } = await projects.json();
+    expect(Array.isArray(data)).toBeTruthy();
+    expect(data.length).toBeGreaterThan(0);
+    const projectId = data[0].id;
+
+    const title = `E2E task ${Date.now()}`;
+    const createdRes = await ctx.post('/api/tasks', {
+      data: { projectId, title, priority: 'MEDIUM' },
+    });
+    expect(createdRes.status()).toBe(201);
+    const created = (await createdRes.json()).data;
+    expect(created.title).toBe(title);
+    expect(created.status).toBe('TODO');
+
+    const movedRes = await ctx.patch(`/api/tasks/${created.id}`, {
+      data: { status: 'IN_PROGRESS' },
+    });
+    expect(movedRes.ok()).toBeTruthy();
+    expect((await movedRes.json()).data.status).toBe('IN_PROGRESS');
+
+    // The moved task is visible through the project view.
+    const projectRes = await ctx.get(`/api/projects/${projectId}`);
+    expect(projectRes.ok()).toBeTruthy();
+    const project = (await projectRes.json()).data;
+    expect(project.tasks.some((t: { id: string }) => t.id === created.id)).toBeTruthy();
+
+    const deletedRes = await ctx.delete(`/api/tasks/${created.id}`);
+    expect(deletedRes.ok()).toBeTruthy();
+  });
+
+  test('task creation rejects an empty title', async ({ page, request }) => {
+    await login(page);
+    const { data } = await (await request.get('/api/projects')).json();
+    const res = await request.post('/api/tasks', {
+      data: { projectId: data[0].id, title: '' },
+    });
+    expect(res.status()).toBe(422);
   });
 });
 
-test.describe('Navigation', () => {
-  test('sidebar has navigation links', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-    await page.waitForTimeout(3000);
+test.describe('Attachment scoping', () => {
+  test('requires authentication', async ({ request }) => {
+    const res = await request.get('/api/attachments');
+    expect(res.status()).toBe(401);
+  });
 
-    if (page.url().includes('/dashboard')) {
-      const nav = page.locator('nav, [role="navigation"]');
-      await expect(nav).toBeVisible();
-    }
+  test('requires an explicit project or task scope', async ({ page, request }) => {
+    await login(page);
+    const res = await request.get('/api/attachments');
+    expect(res.status()).toBe(400);
   });
 });
 
-test.describe('Projects Page', () => {
-  test('projects page is accessible', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-    await page.waitForTimeout(3000);
-
-    if (page.url().includes('/dashboard')) {
-      await page.goto('/projects');
-      await page.waitForTimeout(2000);
-      await expect(page.locator('body')).toBeVisible();
-    }
-  });
-});
-
-test.describe('Calendar Page', () => {
-  test('calendar page is accessible', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-    await page.waitForTimeout(3000);
-
-    if (page.url().includes('/dashboard')) {
-      await page.goto('/calendar');
-      await page.waitForTimeout(2000);
-      await expect(page.locator('body')).toBeVisible();
-    }
-  });
-});
-
-test.describe('Settings Page', () => {
-  test('settings page is accessible', async ({ page }) => {
-    await page.goto('/login');
-    await page.locator('input[type="email"]').fill('admin@example.com');
-    await page.locator('input[type="password"]').fill('admin123');
-    await page.locator('button[type="submit"]').click();
-    await page.waitForTimeout(3000);
-
-    if (page.url().includes('/dashboard')) {
-      await page.goto('/settings');
-      await page.waitForTimeout(2000);
-      await expect(page.locator('body')).toBeVisible();
-    }
-  });
-});
-
-test.describe('Health Check', () => {
+test.describe('Health', () => {
   test('health endpoint returns OK', async ({ request }) => {
     const response = await request.get('/api/health');
     expect(response.ok()).toBeTruthy();

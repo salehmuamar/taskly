@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 const db = new PrismaClient();
 async function main() {
-  const user = await db.user.findUnique({ where: { email: 'salehmuammr30@gmail.com' } });
+  const user = await db.user.findUnique({ where: { email: 'demo@example.com' } });
   if (user) {
     const { count: pm } = await db.projectMember.deleteMany({ where: { userId: user.id } });
     const { count: t } = await db.task.deleteMany({ where: { creatorId: user.id } });

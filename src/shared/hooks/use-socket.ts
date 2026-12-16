@@ -1,79 +1,94 @@
 'use client';
 
 import { useEffect, useCallback, useRef, useState } from 'react';
-import { getSocket, disconnectSocket } from '@/shared/lib/socket';
+import { getSocket } from '@/shared/lib/socket';
 import { useSession } from 'next-auth/react';
+import { invalidateCache } from '@/shared/lib/api-client';
+
+type Handler = (data: unknown) => void;
 
 interface UseSocketOptions {
   projectId?: string;
-  onTaskCreated?: (data: unknown) => void;
-  onTaskUpdated?: (data: unknown) => void;
-  onTaskDeleted?: (data: unknown) => void;
-  onTaskReordered?: (data: unknown) => void;
-  onCommentAdded?: (data: unknown) => void;
-  onMemberChanged?: (data: unknown) => void;
-  onNotification?: (data: unknown) => void;
+  projectIds?: string[];
+  onAnyEvent?: () => void;
+  onTaskCreated?: Handler;
+  onTaskUpdated?: Handler;
+  onTaskDeleted?: Handler;
+  onTaskReordered?: Handler;
+  onCommentAdded?: Handler;
+  onMemberChanged?: Handler;
+  onAttachmentCreated?: Handler;
+  onNotification?: Handler;
+  /** Refresh the UI when a live event arrives (default: true). */
+  refreshOnEvent?: boolean;
+}
+
+const EVENT_KEYS: Record<string, keyof UseSocketOptions> = {
+  'task:created': 'onTaskCreated',
+  'task:updated': 'onTaskUpdated',
+  'task:deleted': 'onTaskDeleted',
+  'task:reordered': 'onTaskReordered',
+  'comment:added': 'onCommentAdded',
+  'member:changed': 'onMemberChanged',
+  'attachment:created': 'onAttachmentCreated',
+  notification: 'onNotification',
+};
+
+export const LIVE_REFRESH_EVENT = 'taskly:live-refresh';
+
+function notifyRefresh() {
+  invalidateCache();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(LIVE_REFRESH_EVENT));
+  }
 }
 
 export function useSocket(options: UseSocketOptions = {}) {
   const { data: session } = useSession();
   const userId = session?.user?.id;
+  const projectId = options.projectId;
+  const projectIds = options.projectIds;
+  const rooms = projectIds?.length ? projectIds : projectId ? [projectId] : [];
+  const roomKey = rooms.join(',');
+  const refreshOnEvent = options.refreshOnEvent !== false;
   const [isConnected, setIsConnected] = useState(false);
   const optionsRef = useRef(options);
   useEffect(() => { optionsRef.current = options; });
 
   useEffect(() => {
     if (!userId) return;
-
     const s = getSocket(userId);
 
-    s.on('connect', () => setIsConnected(true));
-    s.on('disconnect', () => setIsConnected(false));
-
-    if (optionsRef.current.projectId) {
-      s.emit('join:project', optionsRef.current.projectId);
-    }
+    const onConnect = () => setIsConnected(true);
+    const onDisconnect = () => setIsConnected(false);
+    s.on('connect', onConnect);
+    s.on('disconnect', onDisconnect);
 
     const handlers: Record<string, (...args: unknown[]) => void> = {};
-    if (optionsRef.current.onTaskCreated) {
-      handlers['task:created'] = (...args) => optionsRef.current.onTaskCreated!(args[0]);
-    }
-    if (optionsRef.current.onTaskUpdated) {
-      handlers['task:updated'] = (...args) => optionsRef.current.onTaskUpdated!(args[0]);
-    }
-    if (optionsRef.current.onTaskDeleted) {
-      handlers['task:deleted'] = (...args) => optionsRef.current.onTaskDeleted!(args[0]);
-    }
-    if (optionsRef.current.onTaskReordered) {
-      handlers['task:reordered'] = (...args) => optionsRef.current.onTaskReordered!(args[0]);
-    }
-    if (optionsRef.current.onCommentAdded) {
-      handlers['comment:added'] = (...args) => optionsRef.current.onCommentAdded!(args[0]);
-    }
-    if (optionsRef.current.onMemberChanged) {
-      handlers['member:changed'] = (...args) => optionsRef.current.onMemberChanged!(args[0]);
-    }
-    if (optionsRef.current.onNotification) {
-      handlers['notification'] = (...args) => optionsRef.current.onNotification!(args[0]);
-    }
-
-    for (const [event, handler] of Object.entries(handlers)) {
+    for (const [event, key] of Object.entries(EVENT_KEYS)) {
+      const cb = optionsRef.current[key];
+      if (typeof cb !== 'function') continue;
+      const handler = (...args: unknown[]) => {
+        (cb as Handler)(args[0]);
+        optionsRef.current.onAnyEvent?.();
+        if (refreshOnEvent) notifyRefresh();
+      };
+      handlers[event] = handler;
       s.on(event, handler);
     }
 
+    rooms.forEach((room) => s.emit('join:project', room, () => {}));
     if (!s.connected) s.connect();
 
     return () => {
-      if (optionsRef.current.projectId) {
-        s.emit('leave:project', optionsRef.current.projectId);
-      }
-      for (const event of Object.keys(handlers)) {
-        s.off(event);
-      }
-      disconnectSocket();
+      rooms.forEach((room) => s.emit('leave:project', room));
+      for (const [event, handler] of Object.entries(handlers)) s.off(event, handler);
+      s.off('connect', onConnect);
+      s.off('disconnect', onDisconnect);
       setIsConnected(false);
+      // Never call disconnectSocket() here: other components share the singleton.
     };
-  }, [userId]);
+  }, [userId, roomKey, refreshOnEvent]);
 
   const emit = useCallback((event: string, data?: unknown) => {
     const s = getSocket(userId);
@@ -81,4 +96,16 @@ export function useSocket(options: UseSocketOptions = {}) {
   }, [userId]);
 
   return { isConnected, emit };
+}
+
+/** Re-run a client-side fetch whenever another client changes data. */
+export function useLiveRefresh(refetch: () => void, enabled = true) {
+  const refRef = useRef(refetch);
+  useEffect(() => { refRef.current = refetch; });
+  useEffect(() => {
+    if (!enabled) return;
+    const run = () => refRef.current();
+    window.addEventListener(LIVE_REFRESH_EVENT, run);
+    return () => window.removeEventListener(LIVE_REFRESH_EVENT, run);
+  }, [enabled]);
 }

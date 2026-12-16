@@ -37,8 +37,11 @@ function isRateLimited(identifier: string, max: number = RATE_LIMIT_MAX): boolea
   return false;
 }
 
-function getSecurityHeaders() {
+function getSecurityHeaders(host?: string) {
   const isDev = process.env.NODE_ENV !== 'production';
+  // 'self' covers same-origin http(s); add the current host explicitly for
+  // the WebSocket upgrade so production Socket.io connections are not blocked.
+  const socketOrigins = host ? `ws://${host} wss://${host}` : '';
   return {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -53,7 +56,7 @@ function getSecurityHeaders() {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' https://fonts.gstatic.com",
-      "connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:*",
+      `connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* ${socketOrigins}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -91,7 +94,7 @@ export default auth((req) => {
   }
 
   const response = NextResponse.next();
-  const headers = getSecurityHeaders();
+  const headers = getSecurityHeaders(req.nextUrl.host);
   for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value);
   }

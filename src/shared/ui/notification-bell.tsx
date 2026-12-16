@@ -39,8 +39,8 @@ export function NotificationBell() {
         if (active) { setNotifications(res.data); setUnreadCount(res.unreadCount); }
       } catch { /* empty */ }
     })();
-    const interval = setInterval(fetchNotifications, 30_000);
-    return () => { active = false; clearInterval(interval); };
+    // Delivery is socket-driven; no polling is needed.
+    return () => { active = false; };
   }, [fetchNotifications]);
 
   useSocket({

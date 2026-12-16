@@ -1,6 +1,9 @@
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
 const cache = new Map<string, { data: unknown; expiry: number; userId?: string }>();
+let currentUserId: string | undefined;
+
+export function setCacheUser(userId?: string) { currentUserId = userId; invalidateCache(); }
 const CACHE_TTL = 15_000;
 const MAX_CACHE_SIZE = 100;
 
@@ -33,7 +36,7 @@ export class ApiError extends Error {
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = options.method || 'GET';
   if (method === 'GET') {
-    const cached = getCached<T>(path);
+    const cached = getCached<T>(path, currentUserId);
     if (cached) return cached;
   }
 
@@ -54,7 +57,7 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (res.status === 204) return undefined as T;
   const data = await res.json();
-  if (method === 'GET') setCache(path, data);
+  if (method === 'GET') setCache(path, data, currentUserId);
   return data;
 }
 

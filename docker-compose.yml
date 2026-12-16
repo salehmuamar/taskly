@@ -10,6 +10,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && node_modules/.bin/tsx server.ts"
     restart: unless-stopped
 
   postgres:

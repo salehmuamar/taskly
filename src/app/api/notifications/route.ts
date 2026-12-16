@@ -57,8 +57,10 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (body.id) {
-      await db.notification.update({
-        where: { id: body.id },
+      // Scope by the session user so one account cannot mark another user's
+      // notification as read by guessing its id.
+      await db.notification.updateMany({
+        where: { id: String(body.id), userId: session.user.id },
         data: { read: true },
       });
       return NextResponse.json({ data: { success: true } });

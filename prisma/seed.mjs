@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 const db = new PrismaClient();
 
 async function main() {
-  const email = 'salehmuammr30@gmail.com';
+  const email = 'demo@example.com';
   let user = await db.user.findUnique({ where: { email } });
   if (!user) {
     const hashed = await bcrypt.hash('Demo123!', 13);
