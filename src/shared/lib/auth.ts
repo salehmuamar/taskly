@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/shared/db';
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  // Required when the app runs behind Render's reverse proxy.
+  trustHost: true,
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   secret: process.env.NEXTAUTH_SECRET,
   pages: {

@@ -11,6 +11,9 @@ RUN npm install --no-audit --no-fund --ignore-scripts
 
 FROM base AS builder
 WORKDIR /app
+# Build-time public URL for metadata / JSON-LD (Render does not inject env into builds).
+ARG NEXT_PUBLIC_SITE_URL=https://taskly-p5h4.onrender.com
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate && npx next build
