@@ -182,24 +182,35 @@ outcomes (URL changes, created/updated resources, HTTP status codes).
 
 ## Deployment
 
-### Docker (recommended)
+### Render (live, recommended)
+
+This repo includes a `render.yaml` Blueprint (Docker web service + managed
+Postgres). To make it live:
+
+1. Push this repo to GitHub (already done).
+2. In Render, create a **Blueprint** from `salehmuamar/taskly`.
+3. Set `NEXTAUTH_URL` to the public URL Render gives you (e.g. `https://taskly-xxxx.onrender.com`).
+4. Deploy. The container runs `prisma migrate deploy` then starts `server.ts` (Socket.io included).
+
+> Note: on Render's free tier the service sleeps when idle and local uploads in
+> `public/uploads` do not persist across deploys/restarts. For durable uploads,
+> use a persistent disk or object storage.
+
+### Docker
 
 ```bash
 docker compose up -d
 ```
 
-The image runs `server.ts` through `tsx`; Compose runs `prisma migrate deploy`
-before starting it. This keeps Socket.io and local attachments working.
+Compose starts Postgres and runs `prisma migrate deploy` before `tsx server.ts`.
 
-### Node host
+### Any long-running Node host
 
-Any host that keeps a Node process alive works (VPS, container platform, etc.).
-Set `HOSTNAME=0.0.0.0`, run the migrations, then `npm start`.
+Any host that keeps a Node process alive works (VPS/container). Run migrations,
+set `HOSTNAME=0.0.0.0`, then `npm start`.
 
 **Not Vercel serverless:** this app needs a persistent process for Socket.io and
-a writable filesystem for uploads. Serverless invocations are isolated and
-short-lived, so both would break. `vercel.json` was removed rather than left as
-a misleading deployment option.
+writable local storage for uploads. `vercel.json` was removed intentionally.
 
 ---
 
