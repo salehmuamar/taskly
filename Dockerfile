@@ -7,7 +7,7 @@ COPY package.json package-lock.json ./
 # Render can inject NODE_ENV=production and npm ci rejects lockfiles with
 # platform-specific optional dev deps; npm install resolves them reliably.
 ENV NODE_ENV=development
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund --ignore-scripts
 
 FROM base AS builder
 WORKDIR /app
