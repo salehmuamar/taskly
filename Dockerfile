@@ -4,8 +4,10 @@ RUN apk add --no-cache libc6-compat openssl
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-# Override any injected NODE_ENV=production so npm ci installs build-time dev deps.
-RUN NODE_ENV=development npm ci
+# Render can inject NODE_ENV=production and npm ci rejects lockfiles with
+# platform-specific optional dev deps; npm install resolves them reliably.
+ENV NODE_ENV=development
+RUN npm install --no-audit --no-fund
 
 FROM base AS builder
 WORKDIR /app
