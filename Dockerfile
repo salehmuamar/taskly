@@ -4,7 +4,8 @@ RUN apk add --no-cache libc6-compat openssl
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Override any injected NODE_ENV=production so npm ci installs build-time dev deps.
+RUN NODE_ENV=development npm ci
 
 FROM base AS builder
 WORKDIR /app
