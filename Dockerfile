@@ -36,6 +36,7 @@ COPY --from=builder /app/next.config.ts ./next.config.ts
 COPY --from=builder /app/next-env.d.ts ./next-env.d.ts
 COPY --from=builder /app/postcss.config.mjs ./postcss.config.mjs
 COPY --from=builder /app/server.ts ./server.ts
+COPY --from=builder /app/src ./src
 
 RUN mkdir -p public/uploads && chown -R nextjs:nodejs public
 USER nextjs
