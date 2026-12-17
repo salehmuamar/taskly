@@ -3,6 +3,11 @@ services:
     name: taskly
     runtime: docker
     plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Free plan has no preDeployCommand, so run migrations in the container command.
+    dockerCommand: /bin/sh -c "npx prisma migrate deploy && node_modules/.bin/tsx server.ts"
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
@@ -15,6 +20,10 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: "10000"
+      - key: HOSTNAME
+        value: 0.0.0.0
 
 databases:
   - name: taskly-db
