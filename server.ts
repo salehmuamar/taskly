@@ -9,6 +9,11 @@ const dev = process.env.NODE_ENV !== 'production';
 const hostname = process.env.HOSTNAME || 'localhost';
 const port = parseInt(process.env.PORT || '3000', 10);
 
+// Render injects RENDER_EXTERNAL_URL; NextAuth needs NEXTAUTH_URL in production.
+if (!process.env.NEXTAUTH_URL && process.env.RENDER_EXTERNAL_URL) {
+  process.env.NEXTAUTH_URL = process.env.RENDER_EXTERNAL_URL;
+}
+
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
