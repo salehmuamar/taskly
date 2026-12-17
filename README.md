@@ -108,7 +108,8 @@ both modes. `npm start` is **not** plain `next start`.
 - **Email:** `demo@example.com`
 - **Password:** `Demo123!`
 
-This is a seeded demo account, not a real address.
+This is a seeded demo account, not a real address. It is created automatically
+on the live deployment (`prisma/seed.mjs` is idempotent and runs on each start).
 
 ---
 
@@ -185,12 +186,15 @@ outcomes (URL changes, created/updated resources, HTTP status codes).
 ### Render (live, recommended)
 
 This repo includes a `render.yaml` Blueprint (Docker web service + managed
-Postgres). To make it live:
+Postgres). It is live at **https://taskly-p5h4.onrender.com**.
 
-1. Push this repo to GitHub (already done).
-2. In Render, create a **Blueprint** from `salehmuamar/taskly`.
-3. Set `NEXTAUTH_URL` to the public URL Render gives you (e.g. `https://taskly-xxxx.onrender.com`).
-4. Deploy. The container runs `prisma migrate deploy` then starts `server.ts` (Socket.io included).
+`render.yaml` already pins `NEXTAUTH_URL` / `NEXT_PUBLIC_SITE_URL` to that URL.
+On each start the container runs `prisma migrate deploy`, the idempotent demo
+seed, then `server.ts` (Socket.io included). Service health: `/api/health`.
+
+To redeploy after changes, push to `master` and press **Manual Deploy → Deploy
+latest commit** in Render (or use **Manual sync** in the Blueprint to apply
+`render.yaml` changes).
 
 > Note: on Render's free tier the service sleeps when idle and local uploads in
 > `public/uploads` do not persist across deploys/restarts. For durable uploads,

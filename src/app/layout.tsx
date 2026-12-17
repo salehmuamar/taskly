@@ -16,12 +16,14 @@ function sanitizeJsonLd(data: Record<string, unknown>): string {
     .replace(/&/g, '\\u0026');
 }
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Taskly',
   description: 'Smart task management with prioritization, forecasting, and scheduling.',
-  url: process.env.NEXTAUTH_URL || 'http://localhost:3000',
+  url: siteUrl,
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
   offers: {
@@ -34,7 +36,7 @@ const jsonLd = {
 export const metadata: Metadata = {
   title: 'Taskly - Smart Task Management',
   description: 'Smart task management with AI-powered prioritization, forecasting, and scheduling.',
-  metadataBase: new URL(process.env.NEXTAUTH_URL || 'http://localhost:3000'),
+  metadataBase: new URL(siteUrl),
   openGraph: {
     title: 'Taskly - Smart Task Management',
     description: 'Smart task management with AI-powered prioritization, forecasting, and scheduling.',

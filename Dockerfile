@@ -42,4 +42,4 @@ RUN mkdir -p public/uploads && chown -R nextjs:nodejs public
 USER nextjs
 
 EXPOSE 3000
-CMD ["/bin/sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node_modules/.bin/tsx server.ts"]
+CMD ["/bin/sh", "-c", "node_modules/.bin/prisma migrate deploy && node prisma/seed.mjs && exec node_modules/.bin/tsx server.ts"]
