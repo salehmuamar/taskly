@@ -50,9 +50,11 @@ function getSecurityHeaders(host?: string) {
     'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
     'Content-Security-Policy': [
       "default-src 'self'",
-      isDev
-        ? "script-src 'self' 'unsafe-eval' 'unsafe-inline'"
-        : "script-src 'self'",
+      // Next.js App Router injects inline bootstrap/flight scripts. Blocking them
+      // prevents hydration, which silently breaks every client interaction
+      // (forms, language switch, theme toggle). Nonces require build-time wiring;
+      // allow inline scripts here so the app actually works in production.
+      "script-src 'self' 'unsafe-inline'" + (isDev ? " 'unsafe-eval'" : ""),
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' https://fonts.gstatic.com",
