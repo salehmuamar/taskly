@@ -37,16 +37,32 @@ export const metadata: Metadata = {
   title: 'Taskly - Smart Task Management',
   description: 'Smart task management with AI-powered prioritization, forecasting, and scheduling.',
   metadataBase: new URL(siteUrl),
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+  },
   openGraph: {
     title: 'Taskly - Smart Task Management',
     description: 'Smart task management with AI-powered prioritization, forecasting, and scheduling.',
     type: 'website',
     siteName: 'Taskly',
+    url: siteUrl,
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Taskly - Smart Task Management dashboard and task board',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Taskly - Smart Task Management',
     description: 'Smart task management with AI-powered prioritization, forecasting, and scheduling.',
+    images: ['/og-image.png'],
   },
   robots: {
     index: true,
