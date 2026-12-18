@@ -123,5 +123,9 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|public|api/auth).*)'],
+  // Static public assets (OG image, SVG icon, fonts, etc.) must never hit the
+  // auth guard: social crawlers request them without a session cookie.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|public|api/auth|.*\\.(?:png|jpe?g|svg|ico|webp|avif|gif|txt|xml|woff2?|map)$).*)',
+  ],
 };
