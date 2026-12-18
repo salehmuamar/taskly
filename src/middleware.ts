@@ -44,7 +44,6 @@ function getSecurityHeaders(host?: string) {
   const socketOrigins = host ? `ws://${host} wss://${host}` : '';
   return {
     'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
@@ -59,7 +58,8 @@ function getSecurityHeaders(host?: string) {
       "img-src 'self' data: https:",
       "font-src 'self' https://fonts.gstatic.com",
       `connect-src 'self' ws://localhost:* ws://127.0.0.1:* wss://localhost:* ${socketOrigins}`,
-      "frame-ancestors 'none'",
+      // Allow the portfolio to embed the live app as an interactive demo.
+      "frame-ancestors 'self' https://salehmuamar.github.io",
       "base-uri 'self'",
       "form-action 'self'",
     ].join('; '),

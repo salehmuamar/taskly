@@ -5,9 +5,25 @@ import GitHub from 'next-auth/providers/github';
 import bcrypt from 'bcryptjs';
 import { db } from '@/shared/db';
 
+const isProd = process.env.NODE_ENV === 'production';
+const cookiePrefix = isProd ? '__Secure-' : '';
+// The portfolio embeds the app in a cross-site iframe, so auth cookies must be
+// SameSite=None; Secure in production. Local development stays on Lax.
+const embeddedCookie = {
+  httpOnly: true,
+  sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+  secure: isProd,
+  path: '/',
+};
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   // Required when the app runs behind Render's reverse proxy.
   trustHost: true,
+  cookies: {
+    sessionToken: { name: `${cookiePrefix}authjs.session-token`, options: embeddedCookie },
+    callbackUrl: { name: `${cookiePrefix}authjs.callback-url`, options: embeddedCookie },
+    csrfToken: { name: `${cookiePrefix}authjs.csrf-token`, options: { ...embeddedCookie, httpOnly: false } },
+  },
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   secret: process.env.NEXTAUTH_SECRET,
   pages: {
